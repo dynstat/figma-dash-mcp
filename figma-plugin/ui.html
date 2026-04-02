@@ -1,0 +1,61 @@
+<script>
+  const SERVER = 'http://localhost:8769';
+  let connected = false;
+  let polling = false;
+
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    try {
+      const resp = await fetch(SERVER + '/poll', { method: 'GET' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      
+      const commands = await resp.json();
+      if (!connected) {
+        connected = true;
+        parent.postMessage({ pluginMessage: { type: 'connection-status', connected: true } }, '*');
+        document.getElementById('status').textContent = 'Connected ✅';
+        document.getElementById('status').style.color = '#2ecc71';
+      }
+
+      for (const cmd of commands) {
+        console.log('Dispatching command to Figma:', cmd);
+        parent.postMessage({ pluginMessage: { type: 'mcp-tool-call', payload: cmd } }, '*');
+      }
+    } catch (err) {
+      if (connected) {
+        connected = false;
+        parent.postMessage({ pluginMessage: { type: 'connection-status', connected: false } }, '*');
+        document.getElementById('status').textContent = 'Disconnected — retrying...';
+        document.getElementById('status').style.color = '#e74c3c';
+      }
+    }
+    polling = false;
+  }
+
+  // Listen for results from the Figma plugin thread, POST them back
+  onmessage = async (event) => {
+    const msg = event.data.pluginMessage;
+    if (msg && msg.type === 'mcp-tool-result') {
+      try {
+        await fetch(SERVER + '/result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(msg.result)
+        });
+      } catch (err) {
+        console.error('Failed to send result to server:', err);
+      }
+    }
+  };
+
+  // Poll every 500ms
+  setInterval(poll, 500);
+  poll(); // immediate first call
+</script>
+<div style="font-family: sans-serif; padding: 16px; font-size: 14px; background: #1e1e2e; color: #cdd6f4; height: 100%; box-sizing: border-box;">
+  <b style="font-size: 16px;">⚡ MCP Link</b><br><br>
+  Status: <span id="status" style="color: #f38ba8;">Connecting...</span>
+  <br><br>
+  <small style="opacity: 0.6;">Polling http://localhost:8769<br>Keep this open.</small>
+</div>

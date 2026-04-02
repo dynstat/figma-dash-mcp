@@ -1,0 +1,19 @@
+{
+  "name": "MCP Link",
+  "id": "12345678",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": [
+    "figma"
+  ],
+  "networkAccess": {
+    "allowedDomains": [
+      "http://localhost:8769"
+    ],
+    "reasoning": "Local testing for MCP server",
+    "devAllowedDomains": [
+      "http://localhost:8769"
+    ]
+  }
+}
