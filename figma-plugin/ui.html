@@ -1,7 +1,7 @@
 <script>
-  const SERVER = 'http://localhost:8769';
+  const SERVER = 'http://localhost:49901';
   let connected = false;
-  let polling   = false;
+  let polling = false;
 
   async function poll() {
     if (polling) return;
@@ -15,9 +15,9 @@
       if (!connected) {
         connected = true;
         parent.postMessage({ pluginMessage: { type: 'connection-status', connected: true } }, '*');
-        document.getElementById('status').textContent  = 'Connected ✅';
-        document.getElementById('status').style.color  = '#a6e3a1';
-        document.getElementById('dot').style.background= '#a6e3a1';
+        document.getElementById('status').textContent = 'Connected ✅';
+        document.getElementById('status').style.color = '#a6e3a1';
+        document.getElementById('dot').style.background = '#a6e3a1';
       }
 
       // Dispatch ALL pending commands to Figma in one loop
@@ -29,9 +29,9 @@
       if (connected) {
         connected = false;
         parent.postMessage({ pluginMessage: { type: 'connection-status', connected: false } }, '*');
-        document.getElementById('status').textContent  = 'Disconnected – retrying…';
-        document.getElementById('status').style.color  = '#f38ba8';
-        document.getElementById('dot').style.background= '#f38ba8';
+        document.getElementById('status').textContent = 'Disconnected – retrying…';
+        document.getElementById('status').style.color = '#f38ba8';
+        document.getElementById('dot').style.background = '#f38ba8';
       }
     }
     polling = false;
@@ -58,13 +58,15 @@
   poll();
 </script>
 
-<div style="font-family: system-ui, sans-serif; padding: 14px 16px; background: #11111b; color: #cdd6f4; height: 100%; box-sizing: border-box;">
+<div
+  style="font-family: system-ui, sans-serif; padding: 14px 16px; background: #11111b; color: #cdd6f4; height: 100%; box-sizing: border-box;">
   <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-    <span id="dot" style="width:10px; height:10px; border-radius:50%; background:#f38ba8; display:inline-block; transition:background 0.3s;"></span>
+    <span id="dot"
+      style="width:10px; height:10px; border-radius:50%; background:#f38ba8; display:inline-block; transition:background 0.3s;"></span>
     <b style="font-size:15px; letter-spacing:.5px;">⚡ MCP Link</b>
   </div>
   <div style="font-size:13px;">Status: <span id="status" style="color:#f38ba8;">Connecting…</span></div>
   <div style="margin-top:8px; font-size:11px; opacity:0.45; line-height:1.5;">
-    Polling localhost:8769 every 200ms<br>Keep this panel open.
+    Polling localhost:49901 every 200ms<br>Keep this panel open.
   </div>
 </div>

@@ -1,11 +1,18 @@
 [project]
-name = "figma-mcp"
-version = "0.1.0"
-description = "Add your description here"
+name = "figma-dash-mcp-server"
+version = "0.1.1"
+description = "A FastMCP server connecting an IDE directly to the Figma Desktop App."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=3.2.0",
     "mcp>=1.27.0",
     "websockets>=16.0",
+    "aiohttp>=3.9.0"
 ]
+
+[project.scripts]
+figma-dash-mcp-server = "figma_dash_mcp_server.server:start_servers"
+
+[tool.hatch.build.targets.wheel]
+packages = ["figma_dash_mcp_server"]

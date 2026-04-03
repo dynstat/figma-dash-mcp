@@ -1,6 +1,7 @@
 {
-  "name": "MCP Link",
-  "id": "12345678",
+  "name": "Dash MCP Link",
+  "id": "1621798048560539506",
+  "documentAccess": "dynamic-page",
   "api": "1.0.0",
   "main": "code.js",
   "ui": "ui.html",
@@ -9,11 +10,11 @@
   ],
   "networkAccess": {
     "allowedDomains": [
-      "http://localhost:8769"
+      "http://localhost:49901"
     ],
-    "reasoning": "Local testing for MCP server",
+    "reasoning": "This plugin requires a local WebSocket connection to communicate with your internal IDE's MCP Server. All design generations happen entirely and securely on your local machine.",
     "devAllowedDomains": [
-      "http://localhost:8769"
+      "http://localhost:49901"
     ]
   }
 }

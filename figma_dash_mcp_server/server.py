@@ -6,7 +6,7 @@ The aiohttp result handler runs on a *different* loop (background thread).
 We store a reference to the MCP loop and use call_soon_threadsafe() to
 resolve futures from the HTTP thread — the only correct cross-thread approach.
 
-STARTUP FIX: Auto-kill any stale process holding port 8769 so the server
+STARTUP FIX: Auto-kill any stale process holding port 49901 so the server
 always starts cleanly after IDE reloads.
 """
 
@@ -37,7 +37,7 @@ pending_requests: Dict[str, asyncio.Future] = {}  # id → Future
 _mcp_loop: Optional[asyncio.AbstractEventLoop] = None
 
 RESULT_TIMEOUT = 120.0
-HTTP_PORT      = 8769
+HTTP_PORT      = 49901
 
 CORS = {
     "Access-Control-Allow-Origin":  "*",
