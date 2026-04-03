@@ -1,7 +1,7 @@
 <script>
   const SERVER = 'http://localhost:8769';
   let connected = false;
-  let polling = false;
+  let polling   = false;
 
   async function poll() {
     if (polling) return;
@@ -9,31 +9,35 @@
     try {
       const resp = await fetch(SERVER + '/poll', { method: 'GET' });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      
+
       const commands = await resp.json();
+
       if (!connected) {
         connected = true;
         parent.postMessage({ pluginMessage: { type: 'connection-status', connected: true } }, '*');
-        document.getElementById('status').textContent = 'Connected ✅';
-        document.getElementById('status').style.color = '#2ecc71';
+        document.getElementById('status').textContent  = 'Connected ✅';
+        document.getElementById('status').style.color  = '#a6e3a1';
+        document.getElementById('dot').style.background= '#a6e3a1';
       }
 
+      // Dispatch ALL pending commands to Figma in one loop
       for (const cmd of commands) {
-        console.log('Dispatching command to Figma:', cmd);
         parent.postMessage({ pluginMessage: { type: 'mcp-tool-call', payload: cmd } }, '*');
       }
+
     } catch (err) {
       if (connected) {
         connected = false;
         parent.postMessage({ pluginMessage: { type: 'connection-status', connected: false } }, '*');
-        document.getElementById('status').textContent = 'Disconnected — retrying...';
-        document.getElementById('status').style.color = '#e74c3c';
+        document.getElementById('status').textContent  = 'Disconnected – retrying…';
+        document.getElementById('status').style.color  = '#f38ba8';
+        document.getElementById('dot').style.background= '#f38ba8';
       }
     }
     polling = false;
   }
 
-  // Listen for results from the Figma plugin thread, POST them back
+  // Send results from Figma main thread back to server
   onmessage = async (event) => {
     const msg = event.data.pluginMessage;
     if (msg && msg.type === 'mcp-tool-result') {
@@ -44,18 +48,23 @@
           body: JSON.stringify(msg.result)
         });
       } catch (err) {
-        console.error('Failed to send result to server:', err);
+        console.error('Result POST failed:', err);
       }
     }
   };
 
-  // Poll every 500ms
-  setInterval(poll, 500);
-  poll(); // immediate first call
+  // Poll every 200ms (was 500ms — 2.5× faster)
+  setInterval(poll, 200);
+  poll();
 </script>
-<div style="font-family: sans-serif; padding: 16px; font-size: 14px; background: #1e1e2e; color: #cdd6f4; height: 100%; box-sizing: border-box;">
-  <b style="font-size: 16px;">⚡ MCP Link</b><br><br>
-  Status: <span id="status" style="color: #f38ba8;">Connecting...</span>
-  <br><br>
-  <small style="opacity: 0.6;">Polling http://localhost:8769<br>Keep this open.</small>
+
+<div style="font-family: system-ui, sans-serif; padding: 14px 16px; background: #11111b; color: #cdd6f4; height: 100%; box-sizing: border-box;">
+  <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+    <span id="dot" style="width:10px; height:10px; border-radius:50%; background:#f38ba8; display:inline-block; transition:background 0.3s;"></span>
+    <b style="font-size:15px; letter-spacing:.5px;">⚡ MCP Link</b>
+  </div>
+  <div style="font-size:13px;">Status: <span id="status" style="color:#f38ba8;">Connecting…</span></div>
+  <div style="margin-top:8px; font-size:11px; opacity:0.45; line-height:1.5;">
+    Polling localhost:8769 every 200ms<br>Keep this panel open.
+  </div>
 </div>
