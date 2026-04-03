@@ -1,13 +1,11 @@
 figma.showUI(__html__, { width: 300, height: 120 });
 
-// ─── Color Utils ───────────────────────────────────────────────────────────────
+// ─── Color Utilities ───────────────────────────────────────────────────────────
 
 function hexToRgb(hex) {
   if (!hex) return { r: 0, g: 0, b: 0 };
   hex = String(hex).replace('#', '');
-  if (hex.length === 3) {
-    hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
-  }
+  if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
   return {
     r: parseInt(hex.substring(0, 2), 16) / 255,
     g: parseInt(hex.substring(2, 4), 16) / 255,
@@ -15,16 +13,15 @@ function hexToRgb(hex) {
   };
 }
 
-// ─── Fill Builder ──────────────────────────────────────────────────────────────
+// ─── Fill ─────────────────────────────────────────────────────────────────────
 
 function applyFill(node, p) {
   if (p.noFill) { node.fills = []; return; }
 
-  // Gradient fill
+  // Linear gradient
   if (p.gradient && p.gradient.stops && p.gradient.stops.length >= 2) {
     var angle = ((p.gradient.angle || 0) - 90) * Math.PI / 180;
-    var cos = Math.cos(angle);
-    var sin = Math.sin(angle);
+    var cos = Math.cos(angle), sin = Math.sin(angle);
     var stops = [];
     for (var i = 0; i < p.gradient.stops.length; i++) {
       var s = p.gradient.stops[i];
@@ -37,7 +34,7 @@ function applyFill(node, p) {
     node.fills = [{
       type: 'GRADIENT_LINEAR',
       gradientTransform: [
-        [cos, sin, 0.5 - cos * 0.5 - sin * 0.5],
+        [cos, sin,  0.5 - cos * 0.5 - sin * 0.5],
         [-sin, cos, 0.5 + sin * 0.5 - cos * 0.5]
       ],
       gradientStops: stops
@@ -49,33 +46,29 @@ function applyFill(node, p) {
   var colorHex = p.fill || p.hexColor;
   if (colorHex) {
     var rgb = hexToRgb(colorHex);
-    var fillOp = p.fillOpacity !== undefined ? p.fillOpacity : 1;
-    node.fills = [{ type: 'SOLID', color: rgb, opacity: fillOp }];
+    node.fills = [{ type: 'SOLID', color: rgb, opacity: p.fillOpacity !== undefined ? p.fillOpacity : 1 }];
   }
 }
 
-// ─── Stroke Builder ────────────────────────────────────────────────────────────
+// ─── Stroke ───────────────────────────────────────────────────────────────────
 
 function applyStroke(node, p) {
   if (!p.stroke) return;
   var rgb = hexToRgb(p.stroke);
-  var sOp = p.strokeOpacity !== undefined ? p.strokeOpacity : 1;
-  node.strokes = [{ type: 'SOLID', color: rgb, opacity: sOp }];
+  node.strokes = [{ type: 'SOLID', color: rgb, opacity: p.strokeOpacity !== undefined ? p.strokeOpacity : 1 }];
   node.strokeWeight = p.strokeWidth || 1;
   node.strokeAlign = p.strokeAlign || 'INSIDE';
 }
 
-// ─── Effects Builder ───────────────────────────────────────────────────────────
+// ─── Effects ──────────────────────────────────────────────────────────────────
 
 function applyEffects(node, p) {
   var effects = [];
 
-  // top-level shadow shortcut
-  if (p.shadow) {
-    var s = p.shadow;
+  function addShadow(s, type) {
     var sc = hexToRgb(s.color || '#000000');
     effects.push({
-      type: 'DROP_SHADOW',
+      type: type || 'DROP_SHADOW',
       color: { r: sc.r, g: sc.g, b: sc.b, a: s.opacity !== undefined ? s.opacity : 0.3 },
       offset: { x: s.x || 0, y: s.y !== undefined ? s.y : 4 },
       radius: s.blur !== undefined ? s.blur : 8,
@@ -85,170 +78,103 @@ function applyEffects(node, p) {
     });
   }
 
-  if (p.innerShadow) {
-    var s = p.innerShadow;
-    var sc = hexToRgb(s.color || '#000000');
-    effects.push({
-      type: 'INNER_SHADOW',
-      color: { r: sc.r, g: sc.g, b: sc.b, a: s.opacity !== undefined ? s.opacity : 0.2 },
-      offset: { x: s.x || 0, y: s.y !== undefined ? s.y : 2 },
-      radius: s.blur !== undefined ? s.blur : 4,
-      spread: s.spread || 0,
-      visible: true,
-      blendMode: 'NORMAL'
-    });
-  }
+  if (p.shadow)      addShadow(p.shadow);
+  if (p.innerShadow) addShadow(p.innerShadow, 'INNER_SHADOW');
 
-  // effects object
   if (p.effects) {
     var ef = p.effects;
-    if (ef.shadow) {
-      var s = ef.shadow;
-      var sc = hexToRgb(s.color || '#000000');
-      effects.push({
-        type: 'DROP_SHADOW',
-        color: { r: sc.r, g: sc.g, b: sc.b, a: s.opacity !== undefined ? s.opacity : 0.3 },
-        offset: { x: s.x || 0, y: s.y !== undefined ? s.y : 4 },
-        radius: s.blur !== undefined ? s.blur : 8,
-        spread: s.spread || 0,
-        visible: true,
-        blendMode: 'NORMAL'
-      });
-    }
-    if (ef.innerShadow) {
-      var s = ef.innerShadow;
-      var sc = hexToRgb(s.color || '#000000');
-      effects.push({
-        type: 'INNER_SHADOW',
-        color: { r: sc.r, g: sc.g, b: sc.b, a: s.opacity !== undefined ? s.opacity : 0.2 },
-        offset: { x: s.x || 0, y: s.y !== undefined ? s.y : 2 },
-        radius: s.blur !== undefined ? s.blur : 4,
-        spread: s.spread || 0,
-        visible: true,
-        blendMode: 'NORMAL'
-      });
-    }
-    if (ef.blur !== undefined) {
-      effects.push({ type: 'LAYER_BLUR', radius: ef.blur, visible: true });
-    }
-    if (ef.backgroundBlur !== undefined) {
-      effects.push({ type: 'BACKGROUND_BLUR', radius: ef.backgroundBlur, visible: true });
-    }
+    if (ef.shadow)      addShadow(ef.shadow);
+    if (ef.innerShadow) addShadow(ef.innerShadow, 'INNER_SHADOW');
+    if (ef.blur !== undefined)           effects.push({ type: 'LAYER_BLUR',      radius: ef.blur,            visible: true });
+    if (ef.backgroundBlur !== undefined) effects.push({ type: 'BACKGROUND_BLUR', radius: ef.backgroundBlur, visible: true });
   }
 
-  // top-level blur shortcuts
-  if (p.blur !== undefined) {
-    effects.push({ type: 'LAYER_BLUR', radius: p.blur, visible: true });
-  }
-  if (p.backgroundBlur !== undefined) {
-    effects.push({ type: 'BACKGROUND_BLUR', radius: p.backgroundBlur, visible: true });
-  }
+  if (p.blur !== undefined)            effects.push({ type: 'LAYER_BLUR',      radius: p.blur,            visible: true });
+  if (p.backgroundBlur !== undefined)  effects.push({ type: 'BACKGROUND_BLUR', radius: p.backgroundBlur, visible: true });
 
-  if (effects.length > 0) node.effects = effects;
+  if (effects.length) node.effects = effects;
 }
 
-// ─── Common Props ──────────────────────────────────────────────────────────────
+// ─── Common Props ─────────────────────────────────────────────────────────────
 
 function applyCommon(node, p) {
-  if (p.opacity !== undefined) node.opacity = p.opacity;
-  if (p.name) node.name = p.name;
-  if (p.visible !== undefined) node.visible = p.visible;
+  if (p.opacity  !== undefined) node.opacity = p.opacity;
+  if (p.visible  !== undefined) node.visible = p.visible;
+  if (p.name)                   node.name    = p.name;
   applyStroke(node, p);
   applyEffects(node, p);
 }
 
-// ─── Element Factories ─────────────────────────────────────────────────────────
+// ─── Element Factories — all accept an optional `parent` node ─────────────────
 
-function makeRect(p) {
+function makeRect(p, parent) {
   var rect = figma.createRectangle();
+  (parent || figma.currentPage).appendChild(rect);
   rect.resize(p.width || 100, p.height || 100);
   rect.x = p.x || 0;
   rect.y = p.y || 0;
   if (p.cornerRadius !== undefined) {
     try { rect.cornerRadius = p.cornerRadius; } catch(e) {}
   }
-  if (p.topLeftRadius || p.topRightRadius || p.bottomRightRadius || p.bottomLeftRadius) {
-    try {
-      rect.topLeftRadius    = p.topLeftRadius    || 0;
-      rect.topRightRadius   = p.topRightRadius   || 0;
-      rect.bottomRightRadius= p.bottomRightRadius|| 0;
-      rect.bottomLeftRadius = p.bottomLeftRadius || 0;
-    } catch(e) {}
-  }
   applyFill(rect, p);
   applyCommon(rect, p);
-  figma.currentPage.appendChild(rect);
   return rect;
 }
 
-function makeFrame(p) {
+function makeFrame(p, parent) {
   var frame = figma.createFrame();
+  (parent || figma.currentPage).appendChild(frame);
   frame.resize(p.width || 100, p.height || 100);
   frame.x = p.x || 0;
   frame.y = p.y || 0;
-  if (p.name) frame.name = p.name;
-  if (p.cornerRadius !== undefined) {
-    try { frame.cornerRadius = p.cornerRadius; } catch(e) {}
-  }
+  if (p.name)                   frame.name         = p.name;
+  if (p.cornerRadius !== undefined) { try { frame.cornerRadius = p.cornerRadius; } catch(e) {} }
   if (p.clipsContent !== undefined) frame.clipsContent = p.clipsContent;
   applyFill(frame, p);
   applyCommon(frame, p);
-  figma.currentPage.appendChild(frame);
   return frame;
 }
 
-function makeEllipse(p) {
+function makeEllipse(p, parent) {
   var el = figma.createEllipse();
+  (parent || figma.currentPage).appendChild(el);
   el.resize(p.width || 50, p.height || 50);
   el.x = p.x || 0;
   el.y = p.y || 0;
   applyFill(el, p);
   applyCommon(el, p);
-  figma.currentPage.appendChild(el);
   return el;
 }
 
-function makeLine(p) {
+function makeLine(p, parent) {
   var line = figma.createLine();
+  (parent || figma.currentPage).appendChild(line);
   line.x = p.x || 0;
   line.y = p.y || 0;
   line.resize(p.width || 100, 0);
-  if (p.name) line.name = p.name;
+  var strokeColor = p.stroke || p.hexColor || '#FFFFFF';
+  line.strokes = [{ type: 'SOLID', color: hexToRgb(strokeColor), opacity: p.strokeOpacity !== undefined ? p.strokeOpacity : 1 }];
+  line.strokeWeight = p.strokeWidth || 1;
+  if (p.name)    line.name    = p.name;
   if (p.opacity !== undefined) line.opacity = p.opacity;
-  if (p.stroke) {
-    var rgb = hexToRgb(p.stroke);
-    line.strokes = [{
-      type: 'SOLID',
-      color: rgb,
-      opacity: p.strokeOpacity !== undefined ? p.strokeOpacity : 1
-    }];
-    line.strokeWeight = p.strokeWidth || 1;
-  } else if (p.hexColor) {
-    var rgb = hexToRgb(p.hexColor);
-    line.strokes = [{ type: 'SOLID', color: rgb, opacity: 1 }];
-    line.strokeWeight = p.strokeWidth || 1;
-  }
-  figma.currentPage.appendChild(line);
   return line;
 }
 
-async function makeText(p) {
-  var text = figma.createText();
-  var family = p.fontFamily || 'Inter';
-  var style   = p.fontStyle  || 'Regular';
+async function makeText(p, parent) {
+  var text   = figma.createText();
+  (parent || figma.currentPage).appendChild(text);
 
-  // try requested font, fall back to Inter Regular
+  var family = p.fontFamily || 'Inter';
+  var style  = p.fontStyle  || 'Regular';
+
   try {
     await figma.loadFontAsync({ family: family, style: style });
   } catch(e) {
-    try {
-      await figma.loadFontAsync({ family: 'Inter', style: 'Regular' });
-    } catch(e2) {}
-    family = 'Inter';
-    style  = 'Regular';
+    try { await figma.loadFontAsync({ family: 'Inter', style: 'Regular' }); } catch(e2) {}
+    family = 'Inter'; style = 'Regular';
   }
 
-  text.fontName  = { family: family, style: style };
+  text.fontName   = { family: family, style: style };
   text.characters = p.content || p.text || '';
   text.x = p.x || 0;
   text.y = p.y || 0;
@@ -258,8 +184,7 @@ async function makeText(p) {
   var colorHex = p.color || p.hexColor;
   if (colorHex) {
     var rgb = hexToRgb(colorHex);
-    var op  = p.colorOpacity !== undefined ? p.colorOpacity : 1;
-    text.fills = [{ type: 'SOLID', color: rgb, opacity: op }];
+    text.fills = [{ type: 'SOLID', color: rgb, opacity: p.colorOpacity !== undefined ? p.colorOpacity : 1 }];
   }
 
   try {
@@ -280,30 +205,56 @@ async function makeText(p) {
   } catch(e) {}
 
   applyCommon(text, p);
-  figma.currentPage.appendChild(text);
   return text;
 }
 
-// ─── Dispatch single element by type ──────────────────────────────────────────
+// ─── Recursive element dispatcher ─────────────────────────────────────────────
+// Supports nested `children` arrays in any frame element for full design trees.
 
-async function dispatchElement(el) {
+async function dispatchElement(el, parent) {
   var t = (el.type || 'rectangle').toLowerCase();
-  if (t === 'frame')                          return makeFrame(el);
-  if (t === 'rectangle' || t === 'rect')      return makeRect(el);
-  if (t === 'ellipse'   || t === 'circle')    return makeEllipse(el);
-  if (t === 'line'      || t === 'divider')   return makeLine(el);
-  if (t === 'text'      || t === 'label')     return await makeText(el);
-  return null;
+  var node = null;
+
+  if (t === 'frame') {
+    node = makeFrame(el, parent);
+    // Recursively draw children inside this frame
+    if (el.children && el.children.length) {
+      for (var i = 0; i < el.children.length; i++) {
+        await dispatchElement(el.children[i], node);
+      }
+    }
+  }
+  else if (t === 'rectangle' || t === 'rect')   node = makeRect(el, parent);
+  else if (t === 'ellipse'   || t === 'circle') node = makeEllipse(el, parent);
+  else if (t === 'line'      || t === 'divider') node = makeLine(el, parent);
+  else if (t === 'text'      || t === 'label')  node = await makeText(el, parent);
+
+  return node;
 }
 
-// ─── Message Handler ───────────────────────────────────────────────────────────
+// ─── Recursive font collector ─────────────────────────────────────────────────
+
+function collectFonts(elements, fontMap) {
+  for (var i = 0; i < elements.length; i++) {
+    var el = elements[i];
+    if (el.type === 'text' || el.type === 'label') {
+      var fam = el.fontFamily || 'Inter';
+      var sty = el.fontStyle  || 'Regular';
+      fontMap[fam + '|' + sty] = { family: fam, style: sty };
+    }
+    if (el.children && el.children.length) {
+      collectFonts(el.children, fontMap);
+    }
+  }
+}
+
+// ─── Message Handler ──────────────────────────────────────────────────────────
 
 figma.ui.onmessage = async function(msg) {
   if (msg.type === 'connection-status') {
     if (msg.connected) figma.notify('⚡ MCP Connected', { timeout: 1500 });
     return;
   }
-
   if (msg.type !== 'mcp-tool-call') return;
 
   var id     = msg.payload.id;
@@ -312,72 +263,63 @@ figma.ui.onmessage = async function(msg) {
   var result = { id: id, success: false };
 
   try {
-    // ── clear_canvas ──
+
+    // ── clear_canvas ───────────────────────────────────────────────────────
     if (method === 'clear_canvas') {
       var nodes = figma.currentPage.children.slice();
       for (var i = 0; i < nodes.length; i++) nodes[i].remove();
       result = { id: id, success: true, cleared: nodes.length };
     }
 
-    // ── create_frame ──
+    // ── create_frame ───────────────────────────────────────────────────────
     else if (method === 'create_frame') {
       var node = makeFrame(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
-    // ── create_rectangle ──
+    // ── create_rectangle ──────────────────────────────────────────────────
     else if (method === 'create_rectangle') {
       var node = makeRect(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
-    // ── create_text ──
+    // ── create_text ───────────────────────────────────────────────────────
     else if (method === 'create_text') {
       var node = await makeText(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
-    // ── create_ellipse ──
+    // ── create_ellipse ────────────────────────────────────────────────────
     else if (method === 'create_ellipse') {
       var node = makeEllipse(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
-    // ── create_line ──
+    // ── create_line ───────────────────────────────────────────────────────
     else if (method === 'create_line') {
       var node = makeLine(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
-    // ── batch_create  (THE POWER TOOL) ──
+    // ── batch_create  ──────────────────────────────────────────────────────
+    // THE POWER TOOL: one call, any design, supports nested children.
     else if (method === 'batch_create') {
       var elements = p.elements || [];
       var nodeIds  = [];
       var errors   = [];
 
-      // ① Pre-load every unique font needed by text elements (ONE await per family/style)
+      // ① Pre-load all unique fonts (recursive, once per family+style)
       var fontMap = {};
-      for (var i = 0; i < elements.length; i++) {
-        var el = elements[i];
-        if (el.type === 'text' || el.type === 'label') {
-          var fam = el.fontFamily || 'Inter';
-          var sty = el.fontStyle  || 'Regular';
-          var fk  = fam + '|' + sty;
-          if (!fontMap[fk]) {
-            fontMap[fk] = { family: fam, style: sty };
-          }
-        }
-      }
+      collectFonts(elements, fontMap);
       for (var fk in fontMap) {
         try {
           await figma.loadFontAsync(fontMap[fk]);
         } catch(e) {
-          // fall back silently to Inter Regular
           try { await figma.loadFontAsync({ family: 'Inter', style: 'Regular' }); } catch(e2) {}
         }
       }
 
-      // ② Create all elements (fonts are now cached — no async stalls)
+      // ② Create all elements (fonts cached, children supported)
       for (var i = 0; i < elements.length; i++) {
         try {
           var node = await dispatchElement(elements[i]);
@@ -386,11 +328,8 @@ figma.ui.onmessage = async function(msg) {
           errors.push({ index: i, type: elements[i].type, error: e.toString() });
         }
       }
-      result = {
-        id: id, success: true,
-        nodeIds: nodeIds, count: nodeIds.length,
-        errors: errors
-      };
+
+      result = { id: id, success: true, nodeIds: nodeIds, count: nodeIds.length, errors: errors };
     }
 
     else {

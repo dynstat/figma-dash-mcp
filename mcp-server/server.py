@@ -225,46 +225,76 @@ async def create_line(
 async def batch_create(elements: List[dict]) -> dict:
     """
     Create MULTIPLE Figma elements in a SINGLE round-trip.
-    THIS IS THE PRIMARY TOOL — always prefer this over individual calls.
+    THIS IS THE PRIMARY TOOL — use it for ALL designs.
 
-    Each element dict needs a 'type' key.
-    Supported types: "frame"|"rectangle"|"rect"|"ellipse"|"circle"|"text"|"line"
+    ════════════════════════════════════════════════════════════
+    KEY CAPABILITY: supports NESTED CHILDREN inside frames.
+    This lets you build full component trees in one call:
+
+      {
+        "type": "frame", "name": "Card", "x":100,"y":100,"width":320,"height":200,
+        "fill":"#1E1E2E", "cornerRadius":16,
+        "children": [
+          {"type":"rectangle","x":0,"y":0,"width":320,"height":4,"fill":"#7C3AED"},
+          {"type":"text","content":"Hello","x":16,"y":20,"fontSize":18,"color":"#FFFFFF"},
+          {"type":"ellipse","x":270,"y":12,"width":40,"height":40,"fill":"#3B82F6"}
+        ]
+      }
+
+    Children x/y are RELATIVE to their parent frame.
+    Nesting works to any depth.
+    ════════════════════════════════════════════════════════════
+
+    ── SCREENSHOT → FIGMA WORKFLOW ────────────────────────────────────────────
+    Share any screenshot or describe any UI. The AI will:
+      1. Analyze the layout, colors, typography, spacing
+      2. Generate a complete `elements` array representing the design
+      3. Fire ONE batch_create call → complete Figma reproduction
+
+    ── Supported types ────────────────────────────────────────────────────────
+      "frame"      container / artboard (supports children)
+      "rectangle"  box, card, button, divider, progress bar
+      "ellipse"    circle, avatar, badge dot
+      "text"       any text content
+      "line"       horizontal separator
 
     ── Shape properties ───────────────────────────────────────────────────────
-      fill / hexColor   hex       solid fill  e.g. "#1A1D2E"
-      fillOpacity       0–1       use 0.05–0.15 for glass
-      noFill            bool      transparent (e.g. donut rings)
-      gradient          dict      {angle, stops:[{color,position,opacity}]}
-      cornerRadius      int       rounded corners px
-      stroke            hex       border color
-      strokeWidth       int       border px
-      strokeOpacity     0–1       subtle border e.g. 0.12
-      opacity           0–1       node opacity
+      fill / hexColor  hex    solid fill color e.g. "#1A1D2E"
+      fillOpacity      0–1    fill alpha (0.05–0.15 for glass)
+      noFill           bool   transparent fill (for stroke-only rings)
+      gradient         dict   {angle:0-360, stops:[{color,position,opacity}]}
+      cornerRadius     int    rounded corners px
+      stroke           hex    border color
+      strokeWidth      int    border px
+      strokeOpacity    0–1    border alpha (0.1–0.25 for glass)
+      opacity          0–1    node opacity
+      name             str    layer name
 
     ── Effects ────────────────────────────────────────────────────────────────
-      shadow        {color,x,y,blur,spread,opacity}  drop shadow
-      innerShadow   {color,x,y,blur,spread,opacity}  inner shadow
-      blur          float   layer blur
-      backgroundBlur float  frosted glass blur (combine with fillOpacity<1)
+      shadow         {color,x,y,blur,spread,opacity}
+      innerShadow    {color,x,y,blur,spread,opacity}
+      blur           float   layer blur radius
+      backgroundBlur float   frosted glass (use with fillOpacity < 1)
 
     ── Text properties ────────────────────────────────────────────────────────
-      content / text   string    text
-      color / hexColor hex       text color
-      fontSize         int       px
-      fontStyle        string    Regular|Medium|SemiBold|Bold|ExtraBold|Light
-      textAlign        string    left|center|right
-      letterSpacing    float     px (1–4 for uppercase labels)
-      lineHeight       float     px
+      content / text   str   text characters
+      color / hexColor hex   text fill color
+      fontSize         int   10–14 caption, 16–20 body, 24–48 heading, 56+ hero
+      fontStyle        str   Regular|Medium|SemiBold|Bold|ExtraBold|Light|Italic
+      textAlign        str   left|center|right
+      letterSpacing    float px spacing (1–4 for uppercase labels)
+      lineHeight       float px line height
 
-    ── Glassmorphism card recipe ───────────────────────────────────────────────
+    ── Glassmorphism recipe ──────────────────────────────────────────────────
     {
-      "type":"rectangle", "fill":"#FFFFFF", "fillOpacity":0.08,
-      "cornerRadius":16, "stroke":"#FFFFFF", "strokeOpacity":0.12,
+      "type":"rectangle",
+      "fill":"#FFFFFF", "fillOpacity":0.08, "cornerRadius":16,
+      "stroke":"#FFFFFF", "strokeOpacity":0.12, "strokeWidth":1,
       "backgroundBlur":20,
-      "shadow":{"color":"#000","x":0,"y":8,"blur":32,"spread":0,"opacity":0.4}
+      "shadow":{"color":"#000000","x":0,"y":8,"blur":32,"spread":0,"opacity":0.4}
     }
 
-    Returns: {success, nodeIds, count, errors}
+    Returns: {success:bool, nodeIds:[...], count:int, errors:[...]}
     """
     return await send_to_figma("batch_create", {"elements": elements})
 
