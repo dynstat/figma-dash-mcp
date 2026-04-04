@@ -1,5 +1,10 @@
 figma.showUI(__html__, { width: 300, height: 120 });
 
+// ── Plugin version (single source of truth) ────────────────────────────────
+var PLUGIN_VERSION = '1.1.0';
+figma.ui.postMessage({ type: 'plugin-version', version: PLUGIN_VERSION });
+
+
 // ─── Color Utilities ───────────────────────────────────────────────────────────
 
 function hexToRgb(hex) {

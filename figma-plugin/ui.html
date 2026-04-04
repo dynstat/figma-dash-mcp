@@ -40,7 +40,16 @@
   // Send results from Figma main thread back to server
   onmessage = async (event) => {
     const msg = event.data.pluginMessage;
-    if (msg && msg.type === 'mcp-tool-result') {
+    if (!msg) return;
+
+    // Populate version badge from code.js
+    if (msg.type === 'plugin-version') {
+      const badge = document.getElementById('version-badge');
+      if (badge) badge.textContent = 'v' + msg.version;
+      return;
+    }
+
+    if (msg.type === 'mcp-tool-result') {
       try {
         await fetch(SERVER + '/result', {
           method: 'POST',
@@ -63,7 +72,9 @@
   <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
     <span id="dot"
       style="width:10px; height:10px; border-radius:50%; background:#f38ba8; display:inline-block; transition:background 0.3s;"></span>
-    <b style="font-size:15px; letter-spacing:.5px;">⚡ MCP Link</b>
+    <b style="font-size:15px; letter-spacing:.5px; flex:1;">⚡ MCP Link</b>
+    <span id="version-badge"
+      style="font-size:10px; font-weight:600; letter-spacing:.4px; color:#89b4fa; background:rgba(137,180,250,0.12); border:1px solid rgba(137,180,250,0.25); border-radius:4px; padding:2px 6px; opacity:0.8;"></span>
   </div>
   <div style="font-size:13px;">Status: <span id="status" style="color:#f38ba8;">Connecting…</span></div>
   <div style="margin-top:8px; font-size:11px; opacity:0.45; line-height:1.5;">
