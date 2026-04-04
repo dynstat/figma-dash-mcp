@@ -141,6 +141,25 @@ function makeEllipse(p, parent) {
   el.resize(p.width || 50, p.height || 50);
   el.x = p.x || 0;
   el.y = p.y || 0;
+
+  // ── Arc / Donut / Pie segment support ───────────────────────────────────
+  // arcStartAngle / arcEndAngle  : degrees, 0 = top (12 o'clock), clockwise
+  // arcInnerRadius               : 0 = full pie, 0.5–0.8 = donut thickness
+  if (p.arcStartAngle !== undefined || p.arcEndAngle !== undefined || p.arcInnerRadius !== undefined) {
+    try {
+      var startDeg = p.arcStartAngle !== undefined ? p.arcStartAngle : 0;
+      var endDeg   = p.arcEndAngle   !== undefined ? p.arcEndAngle   : 360;
+      // Figma arcData uses radians, 0 = right (3 o'clock), counter-clockwise positive
+      // We expose degrees where 0 = top (12 o'clock), clockwise — so convert:
+      var toFigmaRad = function(deg) { return (deg - 90) * Math.PI / 180; };
+      el.arcData = {
+        startingAngle: toFigmaRad(startDeg),
+        endingAngle:   toFigmaRad(endDeg),
+        innerRadius:   p.arcInnerRadius !== undefined ? p.arcInnerRadius : 0
+      };
+    } catch(e) { /* older plugin API – ignore */ }
+  }
+
   applyFill(el, p);
   applyCommon(el, p);
   return el;
@@ -158,6 +177,33 @@ function makeLine(p, parent) {
   if (p.name)    line.name    = p.name;
   if (p.opacity !== undefined) line.opacity = p.opacity;
   return line;
+}
+
+// ─── Vector / SVG path ────────────────────────────────────────────────────────
+// pathData: any valid SVG path string (M, L, C, Q, Z, etc.)
+// Use for: wavy charts, custom icons, area fills, any curved shape
+// Tip: closed paths (ending with Z) get fill; open paths use stroke only
+
+function makeVector(p, parent) {
+  var vector = figma.createVector();
+  (parent || figma.currentPage).appendChild(vector);
+  vector.x = p.x || 0;
+  vector.y = p.y || 0;
+
+  var svgData = p.pathData || p.svgPath || p.data || 'M 0 0';
+  vector.vectorPaths = [{
+    windingRule: p.windingRule || 'NONZERO',
+    data: svgData
+  }];
+
+  // Resize to explicit dimensions if provided (scales the vector)
+  if (p.width && p.height) {
+    try { vector.resize(p.width, p.height); } catch(e) {}
+  }
+
+  applyFill(vector, p);
+  applyCommon(vector, p);
+  return vector;
 }
 
 async function makeText(p, parent) {
@@ -224,10 +270,11 @@ async function dispatchElement(el, parent) {
       }
     }
   }
-  else if (t === 'rectangle' || t === 'rect')   node = makeRect(el, parent);
-  else if (t === 'ellipse'   || t === 'circle') node = makeEllipse(el, parent);
-  else if (t === 'line'      || t === 'divider') node = makeLine(el, parent);
-  else if (t === 'text'      || t === 'label')  node = await makeText(el, parent);
+  else if (t === 'rectangle' || t === 'rect')              node = makeRect(el, parent);
+  else if (t === 'ellipse'   || t === 'circle')            node = makeEllipse(el, parent);
+  else if (t === 'line'      || t === 'divider')           node = makeLine(el, parent);
+  else if (t === 'text'      || t === 'label')             node = await makeText(el, parent);
+  else if (t === 'vector'    || t === 'path' || t === 'svg') node = makeVector(el, parent);
 
   return node;
 }
@@ -298,6 +345,12 @@ figma.ui.onmessage = async function(msg) {
     // ── create_line ───────────────────────────────────────────────────────
     else if (method === 'create_line') {
       var node = makeLine(p);
+      result = { id: id, success: true, nodeId: node.id };
+    }
+
+    // ── create_vector ─────────────────────────────────────────────────────
+    else if (method === 'create_vector') {
+      var node = makeVector(p);
       result = { id: id, success: true, nodeId: node.id };
     }
 
